@@ -60,6 +60,8 @@ workeasy360-sso = { git = "ssh://git@github.com/WorkEasy360/workeasy360-sso.git"
 # Drop this once semgrep allows mcp>=1.30.
 # semgrep (dev only, never in the image) also pins OpenTelemetry 1.37, whose api has CVE-2026-114603
 # (fixed in 1.45.1). The family moves together; drop these once semgrep allows it.
+# semgrep (dev only) also pins wcmatch~=8.3, whose 8.5.2 has CVE-2026-132276 (fixed in 11.2). semgrep calls only
+# glob.globmatch with GLOBSTAR | DOTGLOB, unchanged in 11.x; drop this once semgrep allows wcmatch>=11.2.
 override-dependencies = [
     "mcp>=1.30.0,<2",
     "opentelemetry-api>=1.45.1,<2",
@@ -71,6 +73,7 @@ override-dependencies = [
     "opentelemetry-instrumentation>=0.66b0",
     "opentelemetry-instrumentation-requests>=0.66b0",
     "opentelemetry-instrumentation-threading>=0.66b0",
+    "wcmatch>=11.2,<12",
 ]
 # workeasy360-sso is built from its git checkout at install time, and uv.lock does not record build
 # dependencies: pin its build backend (hatchling) and everything it pulls in, so every install builds the
