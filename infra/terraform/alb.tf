@@ -155,7 +155,7 @@ resource "aws_lb_listener_rule" "api" {
 
   condition {
     path_pattern {
-      values = ["/api/*", "/_allauth/*"]
+      values = ["/api/*", "/_allauth/*", "/.well-known/workeasy360-sso"]
     }
   }
 

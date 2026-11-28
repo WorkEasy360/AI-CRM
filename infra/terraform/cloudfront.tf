@@ -30,7 +30,7 @@ locals {
   read_methods         = ["GET", "HEAD", "OPTIONS"]
   cached_methods       = ["GET", "HEAD"]
   static_paths         = ["/_next/static/*", "/favicon.ico", "/robots.txt"]
-  api_paths            = ["/api/*", "/_allauth/*"]
+  api_paths            = ["/api/*", "/_allauth/*", "/.well-known/workeasy360-sso"]
 }
 
 resource "aws_cloudfront_distribution" "this" {

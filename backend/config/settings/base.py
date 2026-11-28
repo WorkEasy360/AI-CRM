@@ -367,6 +367,13 @@ WORKEASY360_BACKCHANNEL_LOGOUT = env.bool("WORKEASY360_BACKCHANNEL_LOGOUT", defa
 # Local development only: allows http issuer/redirect URIs on loopback hosts (127.0.0.0/8, localhost).
 # config.settings.prod refuses it.
 WORKEASY360_ALLOW_INSECURE_HTTP = env.bool("WORKEASY360_ALLOW_INSECURE_HTTP", default=False)
+# Automatic sign-in setup (connector 0.4.0, platform ADR-074): /.well-known/workeasy360-sso tells Workeasy360's
+# Super Admin this product's code, client id, issuer, addresses and PUBLIC key, so it can register and activate the
+# integration without manual steps. Nothing in it is secret. The launch URL is where Workeasy360's "Open" sends a
+# browser (it adds ?organization=<uuid>); it must be on the redirect URI's origin. Empty: that origin's "/", the
+# launcher entry the frontend has always served.
+WORKEASY360_LAUNCH_URL = env("WORKEASY360_LAUNCH_URL", default="")
+WORKEASY360_COMPATIBILITY_DOCUMENT = env.bool("WORKEASY360_COMPATIBILITY_DOCUMENT", default=True)
 # Python only (tests): an httpx transport the connector sends every request to Workeasy360 through.
 WORKEASY360_HTTP_TRANSPORT = None
 # The connector's configuration, derived from the settings above whenever it reads it

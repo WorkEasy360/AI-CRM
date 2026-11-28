@@ -27,8 +27,8 @@ dependencies = [
     # is ours, the connector accepts older releases.
     "pyjwt>=2.15",
     # WorkEasy360 sign-in (OpenID Connect relying party, entitlement, back-channel logout): the shared connector,
-    # installed from its private repository at the v0.3.1 commit ([tool.uv.sources]; docs/workeasy360-sso.md).
-    "workeasy360-sso==0.3.1",
+    # installed from its private repository at the 0.4.0 commit ([tool.uv.sources]; docs/workeasy360-sso.md).
+    "workeasy360-sso==0.4.0",
     "openpyxl>=3.1",
 ]
 
@@ -49,10 +49,11 @@ dev = [
 ]
 
 [tool.uv.sources]
-# The private repository WorkEasy360/workeasy360-sso over SSH, pinned to the full commit SHA of tag v0.3.1 (an
-# annotated tag, dereferenced), so moving the tag cannot change what installs; uv.lock records the same commit.
+# The private repository WorkEasy360/workeasy360-sso over SSH, pinned to the full commit SHA of 0.4.0 (the merge of
+# its pull request #2 on the connector's main branch), so no moved tag or branch can change what installs; uv.lock
+# records the same commit.
 # Installing needs read access to that repository (docs/workeasy360-sso.md, "Installing the connector").
-workeasy360-sso = { git = "ssh://git@github.com/WorkEasy360/workeasy360-sso.git", rev = "a98552f8f37e1e4f1fab1de99cc5b915cb9ed5c1" }
+workeasy360-sso = { git = "ssh://git@github.com/WorkEasy360/workeasy360-sso.git", rev = "e6a0381d0220ddcc09de9a11eaf26694e43a8bb0" }
 
 [tool.uv]
 # semgrep pins mcp==1.29.0 (still in 1.181.0), which has CVE-2026-59951; the fix is a minor release.

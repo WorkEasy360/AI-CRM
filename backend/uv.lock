@@ -1077,7 +1077,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.2" },
     { name = "pyjwt", specifier = ">=2.15" },
     { name = "structlog", specifier = ">=25.4" },
-    { name = "workeasy360-sso", git = "ssh://git@github.com/WorkEasy360/workeasy360-sso.git?rev=a98552f8f37e1e4f1fab1de99cc5b915cb9ed5c1" },
+    { name = "workeasy360-sso", git = "ssh://git@github.com/WorkEasy360/workeasy360-sso.git?rev=e6a0381d0220ddcc09de9a11eaf26694e43a8bb0" },
 ]
 
 [package.metadata.requires-dev]
@@ -2270,8 +2270,8 @@ wheels = [
 
 [[package]]
 name = "workeasy360-sso"
-version = "0.3.1"
-source = { git = "ssh://git@github.com/WorkEasy360/workeasy360-sso.git?rev=a98552f8f37e1e4f1fab1de99cc5b915cb9ed5c1#a98552f8f37e1e4f1fab1de99cc5b915cb9ed5c1" }
+version = "0.4.0"
+source = { git = "ssh://git@github.com/WorkEasy360/workeasy360-sso.git?rev=e6a0381d0220ddcc09de9a11eaf26694e43a8bb0#e6a0381d0220ddcc09de9a11eaf26694e43a8bb0" }
 dependencies = [
     { name = "django" },
     { name = "httpx" },
