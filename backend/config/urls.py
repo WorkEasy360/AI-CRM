@@ -1,7 +1,7 @@
 from django.http import JsonResponse
 from django.urls import include, path
 from workeasy360_sso import views as workeasy360_sso_views
-from workeasy360_sso.urls import namespaced
+from workeasy360_sso.urls import namespaced, well_known
 
 from apps.accounts.workeasy360 import views as workeasy360_views
 from apps.core.api import views as core_views
@@ -28,6 +28,10 @@ urlpatterns = [
     path("health/", core_views.health, name="health"),  # alias
     path("ready/", core_views.ready, name="ready"),  # alias
     path("_allauth/", include("allauth.headless.urls")),
+    # /.well-known/workeasy360-sso (connector 0.4.0, platform ADR-074): the public facts Workeasy360's Super Admin
+    # checks to register and activate this product's sign-in automatically. No session or entitlement applies;
+    # every edge routes this one path to Django (deploy/ec2/Caddyfile, infra/nginx, infra/terraform).
+    *well_known(),
     # Sign in with Workeasy360 (docs/workeasy360-sso.md). Start and callback are browser navigations, not API
     # calls; the callback path is the redirect URI registered in Workeasy360, so it must not change. They are
     # the workeasy360_sso connector's routes (its checks and manifest find them by name), served by Keel's views.

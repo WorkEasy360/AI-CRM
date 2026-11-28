@@ -66,8 +66,9 @@ A suspended or deleting Keel organization is refused (`organization_unavailable`
 * active -> used as is (role unchanged);
 * suspended or removed by a Keel admin -> refused (`membership_inactive`); signing in through
   Workeasy360 never undoes a Keel admin's decision;
-* none -> created with `WORKEASY360_DEFAULT_ROLE` (default `sales_rep`), subject to the Keel plan's
-  seat limit (`seat_limit`).
+* none -> created with the role Workeasy360's **default product-role policy** names (the ID token's
+  `product_role`, see *Default product role* below), else `WORKEASY360_DEFAULT_ROLE` (default `sales_rep`),
+  subject to the Keel plan's seat limit (`seat_limit`).
 
 The session lands in that membership's organization (`active_membership_id`). Audit events:
 `auth.sso_account_created`, `auth.sso_identity_linked`, `org.created` (source `workeasy360`),
@@ -142,6 +143,8 @@ details are logged (`workeasy360.sign_in_failed`). Workeasy360 authorize errors 
 | `WORKEASY360_POST_LOGOUT_REDIRECT_URI` | — | enables "sign out of WorkEasyCRM and Workeasy360"; https in production |
 | `WORKEASY360_BACKCHANNEL_LOGOUT` | `true` | serves `POST /api/auth/workeasy360/backchannel-logout` (see below) |
 | `WORKEASY360_ALLOW_INSECURE_HTTP` | `false` | local development only: http issuer/redirect URI on a loopback host; production refuses to start with it |
+| `WORKEASY360_LAUNCH_URL` | the redirect URI's origin + `/` | published in `/.well-known/workeasy360-sso` as the launch URL; same origin as the redirect URI |
+| `WORKEASY360_COMPATIBILITY_DOCUMENT` | `true` | serves `/.well-known/workeasy360-sso` for automatic sign-in setup (see below) |
 
 Sign-in is offered when issuer, client id, redirect URI, key id and a private key are all set.
 `config.settings.prod` refuses to start when `WORKEASY360_SSO_ONLY` is on and sign-in is not
@@ -222,9 +225,10 @@ record. A password sign-in in hybrid mode drops the federated keys and that reco
 
 The connector's repository, `WorkEasy360/workeasy360-sso`, is **private**, and nothing is published to an index.
 This repository is public, so it does not carry the connector. `backend/pyproject.toml` (`[tool.uv.sources]`)
-installs it from a git source over SSH, pinned to the full commit SHA of tag `v0.3.1`:
-`a98552f8f37e1e4f1fab1de99cc5b915cb9ed5c1` (the tag is annotated; this is the commit it points to). `uv.lock`
-records the same commit, so a moved tag changes nothing. Installing needs read access to that repository.
+installs it from a git source over SSH, pinned to the full commit SHA of 0.4.0:
+`e6a0381d0220ddcc09de9a11eaf26694e43a8bb0`, the merge of the connector's pull request #2 on its `main` branch
+(0.3.1, `a98552f8f37e1e4f1fab1de99cc5b915cb9ed5c1`, until 2026-11-28). `uv.lock` records the same commit, so no
+moved tag or branch changes anything. Installing needs read access to that repository.
 Without it, `uv sync` stops at the connector.
 
 **Developers.** Your GitHub account needs read access to `WorkEasy360/workeasy360-sso`. Then either:
@@ -673,3 +677,57 @@ an automatic start when:
   sign-in page (which falls back to the password form), never a start that cannot work.
 * **Not SSO-only** (password sign-in is also on): unchanged. A visitor without a session goes to
   `/login?next=<page>`, which offers both ways in (the person may want either).
+
+## Connector 0.4.0: automatic sign-in setup and the default product role (2026-11-28)
+
+Platform ADR-074 (automatic sign-in setup) and ADR-078 (self-service activation, default product roles).
+
+### `/.well-known/workeasy360-sso`
+
+The connector's `*well_known()` route (`config/urls.py`) serves the compatibility document that Workeasy360's Super
+Admin reads to register, verify and activate Easy CRM's sign-in without manual steps:
+- the product code, client id and issuer;
+- the callback, sign-out return, launch and back-channel logout addresses, built from
+  `WORKEASY360_REDIRECT_URI`'s origin, never from the request's `Host`;
+- the **public** half of the `private_key_jwt` key.
+
+With `?challenge=<32-128 URL-safe characters>` it adds a 120-second proof signed with the private key
+(`typ: w360-sso-setup+jwt`, `aud: <issuer>/sso-setup`), which can never serve as a client assertion. It is public,
+`no-store`, and exempt from the SSO middleware.
+
+**Edge.** Every edge routes exactly this one path to Django:
+- `deploy/ec2/Caddyfile` (the `@django` matcher);
+- `infra/nginx/default.conf` (`location =`, rate-limited);
+- `infra/terraform/alb.tf` (listener rule `api`);
+- `infra/terraform/cloudfront.tf` (`api_paths`: caching disabled, because each challenge is signed afresh).
+
+Without these, the Next.js frontend would answer 404 and setup would stay *Pending Configuration*.
+
+**Check after deploying:** `curl -s https://crm.workeasy360.com/.well-known/workeasy360-sso` shows
+`"product_code": "easy_crm"` and one public key. Then use *Check now* on Super Admin's Integration tab.
+
+### Default product role (`product_role`)
+
+Under the `organization` scope, Workeasy360 now sends `product_role`: the role its per-product policy gives the
+person (Super Admin, Product Manager, Availability, *Default product roles*). `provisioning.role_for_sign_in` maps it
+for a person **joining** an organization:
+
+| `product_role` | Keel role |
+|---|---|
+| `admin` | `admin` |
+| `manager` | `sales_manager` |
+| `member` | `sales_rep` |
+| `viewer` | `viewer` |
+| a Keel role key (`sales_rep`, `sales_manager`, ...) | that role |
+
+Rules:
+- **Owner is never granted by the claim.** The person whose sign-in created the organization is its owner, as before.
+- **Absent, malformed or unknown means `WORKEASY360_DEFAULT_ROLE`.** The value must match
+  `^[a-z][a-z0-9_]{1,31}$` and be in `ASSIGNABLE_BY_ADMIN`; anything else is never a refusal.
+- **Only when the membership is created.** A later sign-in never changes the role, so a role a Keel admin changed
+  stays. Re-applying the role at every sign-in is an open owner decision (platform `docs/auto-trial/product-roles.md`).
+- **`organization_roles` is not read.** It grants nothing.
+- **No staff flags.** No claim ever sets `is_staff` or `is_superuser`.
+
+`members.joined` (source `workeasy360`) records `role_source` (`workeasy360_policy` or `default`) and the claim.
+Tests: `tests/accounts/test_workeasy360_product_role_and_setup.py`.

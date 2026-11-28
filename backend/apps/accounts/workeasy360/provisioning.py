@@ -28,12 +28,15 @@ created on first sign-in (the person who caused that becomes its owner). ``organ
 the starting display name, never a key.
 
 Which membership: an active one is used as is; a suspended or removed one is refused (a Keel admin took
-the person out, and a sign-in elsewhere must not undo that); none -> joined with
-``WORKEASY360_DEFAULT_ROLE``.
+the person out, and a sign-in elsewhere must not undo that); none -> joined with the role Workeasy360's default
+product-role policy names (the ID token's ``product_role``, platform ADR-078), else ``WORKEASY360_DEFAULT_ROLE``.
+The role is applied only when the membership is created: a role a Keel admin changes afterwards is never
+overwritten by a later sign-in. ``owner`` never comes from a claim.
 """
 
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Any, cast
@@ -56,13 +59,27 @@ from apps.accounts.workeasy360 import config
 from apps.audit import actions
 from apps.audit import service as audit
 from apps.authz.models import Role
-from apps.authz.roles import OWNER, SYSTEM_ROLES
+from apps.authz.roles import ADMIN, ASSIGNABLE_BY_ADMIN, OWNER, SALES_MANAGER, SALES_REP, SYSTEM_ROLES, VIEWER
 from apps.core import validators
 from apps.core.exceptions import DomainError
 from apps.core.tenancy.context import system_context, tenant_context
 
 #: Display name of an organization created before Workeasy360 told us its name (no organization scope).
 FALLBACK_ORGANIZATION_NAME = "My organization"
+
+#: The shape Workeasy360 allows a product role to have (its policy refuses anything else, platform ADR-078).
+PRODUCT_ROLE_RE = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
+#: Workeasy360's generic product roles -> Keel roles. Super Admin may also name a Keel role directly in Easy CRM's
+#: policy (e.g. member -> sales_rep); any role outside ``ASSIGNABLE_BY_ADMIN`` - owner above all - is ignored.
+PRODUCT_ROLES = {
+    "admin": ADMIN,
+    "manager": SALES_MANAGER,
+    "member": SALES_REP,
+    "viewer": VIEWER,
+}
+#: Where a new membership's role came from, recorded on its MEMBER_JOINED audit event.
+ROLE_FROM_POLICY = "workeasy360_policy"
+ROLE_FROM_DEFAULT = "default"
 
 
 class LinkNotAuditedError(RuntimeError):
@@ -78,6 +95,8 @@ class SignInClaims:
     name: str
     organization_name: str
     aal: int
+    #: Workeasy360's default product role for this person ("" when the token names none or an unusable one).
+    product_role: str = ""
 
 
 @dataclass(frozen=True)
@@ -123,7 +142,14 @@ def read_claims(claims: dict[str, Any]) -> SignInClaims:
         name=_clean(claims.get("name"), 120),
         organization_name=_clean(claims.get("organization_name"), 120),
         aal=aal if isinstance(aal, int) and not isinstance(aal, bool) and aal in (1, 2) else 1,
+        product_role=_product_role(claims.get("product_role")),
     )
+
+
+def _product_role(value: Any) -> str:
+    """The ``product_role`` claim if it has the shape Workeasy360 allows, else "" (never a refusal: an absent or
+    odd claim means today's default role)."""
+    return value if isinstance(value, str) and PRODUCT_ROLE_RE.match(value) else ""
 
 
 def _clean(value: Any, max_length: int) -> str:
@@ -140,6 +166,17 @@ def default_role_key() -> str:
         # person whose sign-in created the organization.
         raise SignInRefused("unavailable", log_reason="WORKEASY360_DEFAULT_ROLE is not an assignable role")
     return key
+
+
+def role_for_sign_in(claims: SignInClaims) -> tuple[str, str]:
+    """(role key, source) for a person joining an organization through Workeasy360.
+
+    Workeasy360's policy decides when its ``product_role`` maps to a role a Keel admin could assign; otherwise
+    ``WORKEASY360_DEFAULT_ROLE``. Never ``owner``: that stays the person whose sign-in created the organization."""
+    key = PRODUCT_ROLES.get(claims.product_role, claims.product_role)
+    if key and key != OWNER and key in ASSIGNABLE_BY_ADMIN:
+        return key, ROLE_FROM_POLICY
+    return default_role_key(), ROLE_FROM_DEFAULT
 
 
 def provision(claims: SignInClaims, *, issuer: str, request=None) -> Provisioned:
@@ -169,7 +206,7 @@ def resolve_membership(user: User, claims: SignInClaims, *, request=None) -> tup
     if owner_membership is not None:
         membership = owner_membership
     else:
-        membership = _resolve_membership(user, organization, request=request)
+        membership = _resolve_membership(user, organization, claims, request=request)
     now = timezone.now()
     with tenant_context(organization.pk, user_id=user.pk, reason="workeasy360.sign_in"):
         # The most recently active membership is the one the login signal activates.
@@ -416,8 +453,8 @@ def _require_usable(organization: Organization) -> Organization:
 # ----------------------------------------------------------------------------- membership
 
 
-def _resolve_membership(user: User, organization: Organization, *, request) -> Membership:
-    role_key = default_role_key()
+def _resolve_membership(user: User, organization: Organization, claims: SignInClaims, *, request) -> Membership:
+    role_key, role_source = role_for_sign_in(claims)
     with tenant_context(organization.pk, user_id=user.pk, reason="workeasy360.sign_in.membership"):
         existing = Membership.objects.select_related("role").filter(user=user).first()
         if existing is not None:
@@ -444,7 +481,12 @@ def _resolve_membership(user: User, organization: Organization, *, request) -> M
             request=request,
             user=user,
             resource=membership,
-            metadata={"source": "workeasy360", "role": role.key},
+            metadata={
+                "source": "workeasy360",
+                "role": role.key,
+                "role_source": role_source,
+                "product_role": claims.product_role,
+            },
         )
         return membership
 

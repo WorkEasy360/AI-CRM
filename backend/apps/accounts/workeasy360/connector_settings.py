@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from typing import Any
+from urllib.parse import urlsplit
 
 #: The backend Keel's password and passkey sign-ins use. A Workeasy360 sign-in is recorded under the same
 #: one, so a session looks the same whichever way the person came in - and sessions opened before the
@@ -27,6 +28,17 @@ ERROR_MESSAGES = {
         "That was a different Workeasy360 account. Confirm with the account you use in WorkEasyCRM."
     ),
 }
+
+
+def launch_url(configured: str, redirect_uri: str) -> str:
+    """Where Workeasy360's "Open" sends a browser: the configured URL, else the redirect URI's origin + "/" (the
+    frontend's launcher entry, ``/?organization=<uuid>``). Empty while sign-in is not configured."""
+    if configured:
+        return configured
+    parts = urlsplit(redirect_uri or "")
+    if not parts.scheme or not parts.netloc:
+        return ""
+    return f"{parts.scheme}://{parts.netloc}/"
 
 
 def connector_settings() -> dict[str, Any]:
@@ -75,6 +87,9 @@ def connector_settings() -> dict[str, Any]:
         "ERROR_MESSAGES": ERROR_MESSAGES,
         # Celery's "time is up" is not an outage of Workeasy360, and not the connector's to swallow.
         "PROPAGATE_EXCEPTIONS": ("celery.exceptions.SoftTimeLimitExceeded",),
+        # 0.4.0: /.well-known/workeasy360-sso, for automatic sign-in setup (config/urls.py).
+        "LAUNCH_URL": launch_url(getattr(settings, "WORKEASY360_LAUNCH_URL", ""), settings.WORKEASY360_REDIRECT_URI),
+        "COMPATIBILITY_DOCUMENT": getattr(settings, "WORKEASY360_COMPATIBILITY_DOCUMENT", True),
     }
 
 

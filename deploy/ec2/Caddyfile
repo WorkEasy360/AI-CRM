@@ -16,7 +16,7 @@
 		max_size 10MB
 	}
 
-	@django path /api/* /_allauth/* /health/* /ready/
+	@django path /api/* /_allauth/* /health/* /ready/ /.well-known/workeasy360-sso
 	handle @django {
 		reverse_proxy api:8000
 	}
