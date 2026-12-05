@@ -49,7 +49,10 @@ dev = [
 # Drop this once semgrep allows mcp>=1.30.
 # semgrep (dev only, never in the image) also pins OpenTelemetry 1.37, whose api has CVE-2026-114603
 # (fixed in 1.45.1). The family moves together; drop these once semgrep allows it.
+# semgrep (up to 1.188.0) pins wcmatch~=8.3, which has CVE-2026-132276 (fixed only in 11.2). Drop this
+# once semgrep allows wcmatch>=11.2.
 override-dependencies = [
+    "wcmatch>=11.2,<12",
     "mcp>=1.30.0,<2",
     "opentelemetry-api>=1.45.1,<2",
     "opentelemetry-sdk>=1.45.1,<2",
