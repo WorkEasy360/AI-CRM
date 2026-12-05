@@ -40,3 +40,6 @@ sbom/
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# Local Android delivery bundles (APKs, reports); never committed.
+/delivery/

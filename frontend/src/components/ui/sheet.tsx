@@ -4,9 +4,10 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BackClosableRoot } from "@/components/ui/dialog";
 
 /** Sheet / Drawer: an edge-anchored panel built on the Radix Dialog primitive. */
-export const Sheet = DialogPrimitive.Root;
+export const Sheet = BackClosableRoot;
 export const SheetTrigger = DialogPrimitive.Trigger;
 export const SheetClose = DialogPrimitive.Close;
 export const SheetTitle = DialogPrimitive.Title;
@@ -31,7 +32,7 @@ export const SheetContent = React.forwardRef<
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute right-3 top-3 rounded-sm p-1 text-fg-subtle hover:bg-bg-subtle hover:text-fg">
+        <DialogPrimitive.Close className="absolute right-1.5 top-1.5 flex size-10 items-center justify-center rounded-md text-fg-subtle hover:bg-bg-subtle hover:text-fg sm:right-2 sm:top-2 sm:size-8">
           <X className="size-4" aria-hidden />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>

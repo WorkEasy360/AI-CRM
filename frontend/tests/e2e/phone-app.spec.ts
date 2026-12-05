@@ -167,3 +167,46 @@ test("More holds the full menu, search and sign-out", async () => {
   await menu.getByRole("button", { name: /account|user|profile|Olivia/i }).first().click();
   await expect(page.getByRole("menuitem", { name: /sign out|log out/i })).toBeVisible();
 });
+
+test("Android back closes the open drawer or pop-up first, then leaves the page", async () => {
+  await page.goto("/dashboard");
+  await page.goto("/companies");
+  const drawer = page.getByRole("dialog", { name: "Navigation" });
+
+  await tabs().getByRole("button", { name: "More" }).click();
+  await expect(drawer).toBeVisible();
+  await page.goBack();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/companies$/);
+
+  // The drawer hands over to search in one tap; back closes search, and the next back leaves.
+  await tabs().getByRole("button", { name: "More" }).click();
+  await drawer.getByRole("button", { name: "Search" }).click();
+  const search = page.locator("input[aria-label='Search']");
+  await expect(search).toBeVisible();
+  await page.goBack();
+  await expect(search).toBeHidden();
+  await expect(page).toHaveURL(/\/companies$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("closing a pop-up with its own button leaves no extra step in history", async () => {
+  await page.goto("/dashboard");
+  await page.goto("/companies");
+  await tabs().getByRole("button", { name: "More" }).click();
+  const drawer = page.getByRole("dialog", { name: "Navigation" });
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await expect(drawer).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("losing the connection shows the offline banner, and reconnecting clears it", async () => {
+  await page.goto("/dashboard");
+  await page.context().setOffline(true);
+  await expect(page.getByRole("status").filter({ hasText: "You're offline" })).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByRole("status").filter({ hasText: "Back online" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /offline|Back online/ })).toBeHidden({ timeout: 6_000 });
+});

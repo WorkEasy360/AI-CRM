@@ -24,6 +24,8 @@ On Windows, also:
 - add `%USERPROFILE%\.bubblewrap\jdk\bin` to `PATH`, because Bubblewrap calls `jarsigner` from there;
 - if Gradle can't download its distribution from GitHub (IPv6/NAT64 networks), set `JAVA_TOOL_OPTIONS=-Djava.net.preferIPv4Stack=true`.
 
+On Windows, build from a copy outside OneDrive: OneDrive locks files under `app/build` mid-build, and `mergeReleaseResources` fails with "Unable to delete directory".
+
 ## Debug APK (testing)
 
 ```sh
@@ -70,7 +72,10 @@ The file currently lists the debug key of the machine that generated this projec
 
 ## Changing the app
 
-`bubblewrap update` regenerates `AndroidManifest.xml` and drops the `<queries>` block the deal cards need on Android 11+, so add that block back after running it.
+`bubblewrap update` regenerates `AndroidManifest.xml`. It drops two hand edits, so put them back after running it:
+
+- the `<queries>` block the deal cards need on Android 11+;
+- `android:allowBackup="false"` (the app keeps no data of its own; the session lives in Chrome).
 
 Edit `twa-manifest.json`, then run `npx @bubblewrap/cli update`. This regenerates the project and bumps `appVersionCode`, which every Play upload needs.
 

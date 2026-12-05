@@ -18,13 +18,15 @@ const TAB_CLASS = "flex h-full min-w-0 flex-1 flex-col items-center justify-cent
  * Bottom tab bar for phones and small tablets (hidden from `lg`): the four screens a rep lives in,
  * and "More" for the full navigation drawer.
  */
+// Landscape phones (wide but under 30rem tall) already have the top bar's menu button, so the tab bar
+// steps aside there and gives its 56px back to the page.
 export function MobileNav({ onMore }: { onMore: () => void }) {
   const pathname = usePathname();
 
   return (
     <nav
       aria-label="Quick navigation"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden md:[@media(max-height:30rem)]:hidden"
     >
       <ul className="flex h-14 items-stretch">
         {TABS.map((tab) => {
