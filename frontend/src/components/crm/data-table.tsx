@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { useIsPhone } from "@/lib/use-is-phone";
 
 export interface Column<T> {
   key: string;
@@ -72,6 +73,7 @@ export function DataTable<T extends { id: string }>({
   const desc = Boolean(sort?.startsWith("-"));
   const sortKey = sort?.replace(/^-/, "");
   const allSelected = selectable && rows.length > 0 && rows.every((r) => selected?.has(r.id));
+  const isPhone = useIsPhone();
 
   if (isPending) return <SkeletonRows rows={6} />;
   if (isError) {
@@ -85,6 +87,33 @@ export function DataTable<T extends { id: string }>({
     );
   }
   if (rows.length === 0) return <>{empty ?? <EmptyState title="Nothing here yet" />}</>;
+
+  const loadMore = hasMore ? (
+    <div className="mt-3 flex justify-center">
+      <Button variant="secondary" onClick={onLoadMore} loading={isLoadingMore}>
+        Load more
+      </Button>
+    </div>
+  ) : null;
+
+  if (isPhone) {
+    return (
+      <div className={cn("transition-opacity", isRefreshing && "opacity-70")} aria-busy={isRefreshing || undefined}>
+        <CardList
+          rows={rows}
+          columns={columns}
+          rowHref={rowHref}
+          selectable={selectable}
+          selected={selected}
+          onToggle={onToggle}
+          onToggleAll={onToggleAll}
+          allSelected={Boolean(allSelected)}
+          caption={caption}
+        />
+        {loadMore}
+      </div>
+    );
+  }
 
   return (
     <div className={cn("transition-opacity", isRefreshing && "opacity-70")} aria-busy={isRefreshing || undefined}>
@@ -155,13 +184,96 @@ export function DataTable<T extends { id: string }>({
           ))}
         </TableBody>
       </Table>
-      {hasMore ? (
-        <div className="mt-3 flex justify-center">
-          <Button variant="secondary" onClick={onLoadMore} loading={isLoadingMore}>
-            Load more
-          </Button>
-        </div>
+      {loadMore}
+    </div>
+  );
+}
+
+/** Columns a list marks as wide-screen only (hidden below lg/xl) stay off the phone cards too. */
+const WIDE_ONLY = /(^|\s)hidden(\s|$)/;
+const WIDE_BREAKPOINT = /(^|\s)(lg|xl|2xl):table-cell/;
+
+/**
+ * Phone layout of DataTable: one card per row instead of a squeezed table. The first column is the
+ * card title (and the row link, stretched over the whole card), the `actions` column sits top right,
+ * and the other columns become label/value pairs. Same rows, links, selection and actions.
+ */
+function CardList<T extends { id: string }>({
+  rows,
+  columns,
+  rowHref,
+  selectable,
+  selected,
+  onToggle,
+  onToggleAll,
+  allSelected,
+  caption,
+}: Pick<DataTableProps<T>, "rows" | "columns" | "rowHref" | "selectable" | "selected" | "onToggle" | "onToggleAll" | "caption"> & {
+  allSelected: boolean;
+}) {
+  const [titleCol, ...rest] = columns;
+  const actionsCol = rest.find((c) => c.key === "actions");
+  const fields = rest.filter((c) => c !== actionsCol && !(WIDE_ONLY.test(c.className ?? "") && WIDE_BREAKPOINT.test(c.className ?? "")));
+  return (
+    <div className="flex flex-col gap-2">
+      {selectable ? (
+        <label className="flex min-h-11 items-center gap-3 self-start px-1 text-sm text-fg-muted">
+          <input
+            type="checkbox"
+            className="size-5 accent-[var(--kl-primary)]"
+            checked={allSelected}
+            onChange={() => onToggleAll?.(rows.map((r) => r.id))}
+          />
+          Select all
+        </label>
       ) : null}
+      <ul aria-label={caption} className="flex flex-col gap-2">
+        {rows.map((row) => (
+          <li
+            key={row.id}
+            className={cn(
+              "relative flex gap-2 rounded-md border border-border bg-surface p-3 shadow-sm",
+              selected?.has(row.id) && "border-primary bg-primary-soft/40",
+            )}
+          >
+            {selectable ? (
+              <label className="relative z-10 -my-1 -ml-1 flex size-11 shrink-0 items-center justify-center">
+                <input
+                  type="checkbox"
+                  aria-label="Select row"
+                  className="size-5 accent-[var(--kl-primary)]"
+                  checked={Boolean(selected?.has(row.id))}
+                  onChange={() => onToggle?.(row.id)}
+                />
+              </label>
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <div className="flex min-h-9 items-start gap-2">
+                <div className="min-w-0 flex-1 py-1.5 font-medium text-fg">
+                  {titleCol && rowHref ? (
+                    <Link prefetch={false} href={rowHref(row)} className="after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring">
+                      {titleCol.render(row)}
+                    </Link>
+                  ) : (
+                    titleCol?.render(row)
+                  )}
+                </div>
+                {actionsCol ? <div className="relative z-10 -mr-1 shrink-0">{actionsCol.render(row)}</div> : null}
+              </div>
+              {fields.length ? (
+                <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-sm [&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10">
+                  {fields.map((col) => (
+                    <React.Fragment key={col.key}>
+                      <dt className="text-xs text-fg-muted">{col.header}</dt>
+                      <dd className="min-w-0 break-words text-fg">{col.render(row)}</dd>
+                    </React.Fragment>
+                  ))}
+                </dl>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

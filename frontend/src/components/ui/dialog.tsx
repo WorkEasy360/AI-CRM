@@ -4,8 +4,28 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useBackToClose } from "@/lib/use-back-to-close";
 
-export const Dialog = DialogPrimitive.Root;
+/**
+ * Radix Dialog root that also closes on the Android back gesture (see useBackToClose). Works for both
+ * controlled (open + onOpenChange) and trigger-driven dialogs; everything else is passed through.
+ */
+export function BackClosableRoot({ open, defaultOpen, onOpenChange, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  const [inner, setInner] = React.useState(defaultOpen ?? false);
+  const isOpen = open ?? inner;
+  const change = React.useCallback(
+    (next: boolean) => {
+      if (open === undefined) setInner(next);
+      onOpenChange?.(next);
+    },
+    [open, onOpenChange],
+  );
+  const close = React.useCallback(() => change(false), [change]);
+  useBackToClose(isOpen, close);
+  return <DialogPrimitive.Root open={isOpen} onOpenChange={change} {...props} />;
+}
+
+export const Dialog = BackClosableRoot;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 export const DialogPortal = DialogPrimitive.Portal;
@@ -41,7 +61,7 @@ export const DialogContent = React.forwardRef<
       >
         {children}
         {hideClose ? null : (
-          <DialogPrimitive.Close className="absolute right-3 top-3 rounded-sm p-1 text-fg-subtle hover:bg-bg-subtle hover:text-fg">
+          <DialogPrimitive.Close className="absolute right-1.5 top-1.5 flex size-10 items-center justify-center rounded-md text-fg-subtle hover:bg-bg-subtle hover:text-fg sm:right-2 sm:top-2 sm:size-8">
             <X className="size-4" aria-hidden />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>

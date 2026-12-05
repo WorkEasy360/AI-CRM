@@ -54,7 +54,9 @@ export function StageProgress({
           return (
             <li key={stage.id} className="min-w-0 flex-1">
               {canMove && !isCurrent ? (
-                <button type="button" className={cn(bar, "cursor-pointer")} onClick={() => onSelect(stage)} disabled={busy} aria-label={`Move to ${stage.name}`} title={stage.name} />
+                <button type="button" className="-my-2 block w-full cursor-pointer py-2" onClick={() => onSelect(stage)} disabled={busy} aria-label={`Move to ${stage.name}`} title={stage.name}>
+                  <span className={bar} />
+                </button>
               ) : (
                 <span className={bar} aria-current={isCurrent ? "step" : undefined} title={stage.name} />
               )}

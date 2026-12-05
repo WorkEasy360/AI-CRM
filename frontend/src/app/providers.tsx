@@ -7,6 +7,7 @@ import { reportPlanBoundary, UpgradePromptHost } from "@/components/billing/upgr
 import { ReauthProvider } from "@/components/reauth-provider";
 import { ThemeSync } from "@/lib/theme";
 import { ToastProvider } from "@/components/ui/toast";
+import { Connectivity } from "@/components/pwa/connectivity";
 import { isApiError } from "@/lib/api/problem";
 
 function makeQueryClient(): QueryClient {
@@ -37,6 +38,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <ThemeSync />
         <ReauthProvider>{children}</ReauthProvider>
         <UpgradePromptHost />
+        <Connectivity />
       </ToastProvider>
     </QueryClientProvider>
   );

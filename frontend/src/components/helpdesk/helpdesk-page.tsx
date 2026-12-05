@@ -143,7 +143,7 @@ export function HelpdeskPage() {
 
       <div className={cn("grid gap-4", panel && wide && "grid-cols-[minmax(0,1fr)_25rem]")}>
         <div className="min-w-0">
-          <section aria-label="Ticket summary" className={cn("grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3", panel && wide ? "2xl:grid-cols-6" : "xl:grid-cols-6")}>
+          <section aria-label="Ticket summary" className={cn("scroll-x relative grid grid-flow-col auto-cols-[10rem] gap-2.5 pb-0.5 sm:grid-flow-row sm:grid-cols-2 sm:gap-3 md:grid-cols-3", panel && wide ? "2xl:grid-cols-6" : "xl:grid-cols-6")}>
             <KpiTile tone="green" icon={<TicketIcon />} label="Total Tickets" value={s?.total.toLocaleString()} change={s ? percentChange(s.created, s.previous.created, versus) : null} changeNote="new" />
             <KpiTile tone="blue" icon={<Headset />} label="Open" value={s?.open.toLocaleString()} sub="Waiting for a reply" href="/helpdesk?tab=open" />
             <KpiTile tone="orange" icon={<Clock3 />} label="In Progress" value={s?.in_progress.toLocaleString()} sub="Being worked on" href="/helpdesk?tab=in_progress" />
